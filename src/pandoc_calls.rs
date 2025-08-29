@@ -39,7 +39,7 @@ pub fn call_pandoc(target_filename: &str, output_filename: &str) {
         .arg("-o")
         .arg(output_filename)
         .output()
-        .expect("failure executiong pandoc");
+        .expect("failure executing pandoc");
 }
 
 //TODO: remove hardcoded base path for lua filter -> set dynamically

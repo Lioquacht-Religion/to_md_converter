@@ -9,7 +9,7 @@ use clap::Parser;
 // - usage of lua-filters
 
 fn main() -> io::Result<()> {
-    let cli = Cli::parse();
+    let cli : Vec<u32>= Cli::parse();
     cli.run()?;
 
     Ok(())

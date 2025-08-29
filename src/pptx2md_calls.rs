@@ -1,12 +1,12 @@
 // ppt2md_calls.rs
 
-use crate::{marker_calls::call_marker_single_pdf2md, utils::FileToMDConverter};
+use crate::utils::FileToMDConverter;
 
 pub struct CallPptx2MD;
 
 impl FileToMDConverter for CallPptx2MD {
     fn call_converter(target_filename: &str, output_filename: &str) {
-        call_marker_single_pdf2md(target_filename, output_filename);
+        call_pptx2md(target_filename, output_filename);
     }
 }
 

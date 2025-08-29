@@ -32,7 +32,7 @@ impl Cli {
                     .as_slice().join(", ");
 
                 println!("Excluded are the file types: [{}]", excl_fts);
-                walk_dir_tree(&args.root_dir, &args.ignored_files_types)?;
+                walk_dir_tree(&args.root_dir, &args.ignored_files_types, args.replace)?;
             }
             Commands::MoveMDFiletree(args) => {
                 move_mdfiletree(&args.source_base_dir, &args.target_base_dir)?;
@@ -52,7 +52,9 @@ enum Commands {
 #[derive(ClapArgs)]
 struct ConvFiletreeArgs {
     root_dir: PathBuf,
-    ignored_files_types: Vec<FileTypes>  
+    ignored_files_types: Vec<FileTypes>,
+    #[arg(short, long)]
+    replace: bool,
 }
 
 #[derive(clap::ValueEnum, Clone, Copy)]
