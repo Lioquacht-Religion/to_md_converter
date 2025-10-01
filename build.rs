@@ -2,8 +2,8 @@
 
 use std::env;
 use std::fs;
-use std::path::Path;
 use std::io;
+use std::path::Path;
 
 fn main() {
     let out_dir = env::var_os("OUT_DIR").unwrap();
@@ -19,7 +19,7 @@ fn main() {
     //println!("cargo::rerun-if-changed=filters");
 }
 
-fn copy_dir(src_dir: &Path, dest_dir: &Path) -> io::Result<()>{
+fn copy_dir(src_dir: &Path, dest_dir: &Path) -> io::Result<()> {
     fs::create_dir_all(dest_dir).unwrap();
     if src_dir.is_dir() {
         for entry in fs::read_dir(src_dir)? {

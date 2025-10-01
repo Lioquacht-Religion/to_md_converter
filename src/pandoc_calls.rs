@@ -30,7 +30,7 @@ pub fn call_pandoc(target_filename: &str, output_filename: &str) {
         .arg(format!(
             "--lua-filter={}{}",
             BASE_DIR_LUA_FILTERS, "add_two_hard_lines.lua"
-        )) 
+        ))
         .arg(target_filename)
         .arg("--to")
         .arg("markdown-fenced_divs-bracketed_spans+soft_line_breaks+hard_line_breaks")
@@ -43,7 +43,8 @@ pub fn call_pandoc(target_filename: &str, output_filename: &str) {
 }
 
 //TODO: remove hardcoded base path for lua filter -> set dynamically
-static BASE_DIR_LUA_FILTERS: &'static str = "/home/sebe/projects/rust_projects/to_md_converter/filters/";
+static BASE_DIR_LUA_FILTERS: &'static str =
+    "/home/sebe/projects/rust_projects/to_md_converter/filters/";
 
 /*
  *

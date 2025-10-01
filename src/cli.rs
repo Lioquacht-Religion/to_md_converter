@@ -23,13 +23,17 @@ impl Cli {
     pub fn run(&self) -> io::Result<()> {
         match &self.command {
             Commands::ConvertFiletree(args) => {
-                println!("starting to convert .txt and .docx and .pdf and .pptx files to .md files.");
+                println!(
+                    "starting to convert .txt and .docx and .pdf and .pptx files to .md files."
+                );
 
-                let excl_fts  = &args.ignored_files_types
+                let excl_fts = &args
+                    .ignored_files_types
                     .iter()
                     .map(|ft| ft.to_string())
                     .collect::<Vec<String>>()
-                    .as_slice().join(", ");
+                    .as_slice()
+                    .join(", ");
 
                 println!("Excluded are the file types: [{}]", excl_fts);
                 walk_dir_tree(&args.root_dir, &args.ignored_files_types, args.replace)?;
@@ -58,16 +62,16 @@ struct ConvFiletreeArgs {
 }
 
 #[derive(clap::ValueEnum, Clone, Copy)]
-pub enum FileTypes{
+pub enum FileTypes {
     Txt,
     Docx,
     Pdf,
     Pptx,
 }
 
-impl Display for FileTypes{
+impl Display for FileTypes {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self{
+        match self {
             FileTypes::Txt => write!(f, "txt"),
             FileTypes::Docx => write!(f, "docx"),
             FileTypes::Pdf => write!(f, "pdf"),

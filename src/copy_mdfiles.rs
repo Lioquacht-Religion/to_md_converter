@@ -48,7 +48,10 @@ fn move_mdfiletree_rec(
                 // TODO: move file extensions into global static value or let them be dynamically
                 // specifiable from the cli
                 else if next_dir_filetype.is_file()
-                    && contains_one_of_file_extensions(&next_dir_path, &["md", "png", "jpg", "gif"])
+                    && contains_one_of_file_extensions(
+                        &next_dir_path,
+                        &["md", "png", "jpg", "jpeg", "gif"],
+                    )
                 {
                     relevant_files_from_to.push((next_dir_path, new_copy_dir_path));
                 }
