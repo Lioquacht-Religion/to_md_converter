@@ -9,11 +9,16 @@ pub struct CallMarkerSinglePdf;
 
 impl FileToMDConverter for CallMarkerSinglePdf {
     fn call_converter(target_filename: &str, output_filename: &str) {
-        call_marker_single_pdf2md(target_filename, output_filename);
+        if let Err(e) = call_marker_single_pdf2md(target_filename, output_filename) {
+            eprintln!("IO-error occured: {e}");
+        }
     }
 }
 
-pub fn call_marker_single_pdf2md(target_filename: &str, output_filename: &str) {
+pub fn call_marker_single_pdf2md(
+    target_filename: &str,
+    output_filename: &str,
+) -> std::io::Result<()> {
     let current_dir = std::env::current_dir().unwrap();
     Command::new("marker_single")
         .arg(target_filename)
@@ -33,13 +38,15 @@ pub fn call_marker_single_pdf2md(target_filename: &str, output_filename: &str) {
     // remove meta json file
     let mut meta_file_name = String::from(outfile_stem.to_str().unwrap());
     meta_file_name.push_str("_meta.json");
-    fs::remove_file(&from_dir.join(Path::new(&meta_file_name))).unwrap();
+    fs::remove_file(&from_dir.join(Path::new(&meta_file_name)))?;
 
-    // remove unneeded dir and copy file into base 
+    // remove unneeded dir and copy file into base
     // if no other files besides th .md file were generated
     if fs::read_dir(&from_dir).unwrap().count() == 1 {
-        println!("Directory created by marker only contains generated MD-file. 
-            MD-file will be moved to outer directory and empty directory will be deleted.");
+        println!(
+            "Directory created by marker only contains generated MD-file. 
+            MD-file will be moved to outer directory and empty directory will be deleted."
+        );
 
         // move generated .md to base dir
         fs::File::create(&to).unwrap();
@@ -56,4 +63,5 @@ pub fn call_marker_single_pdf2md(target_filename: &str, output_filename: &str) {
             Err(_) => {}
         }
     }
+    Ok(())
 }

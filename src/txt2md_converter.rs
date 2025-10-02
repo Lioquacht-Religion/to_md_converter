@@ -34,6 +34,7 @@ enum SpecialMDChar {
     MinusSign,
     Dot,
     ExclamationMark,
+    BeginningTab,
 }
 
 enum TextOrSpToken<'a> {
@@ -43,8 +44,9 @@ enum TextOrSpToken<'a> {
 
 enum InputToken<'a> {
     Textline(&'a str),
+    Codeline(&'a str),
     EscapedTextline(Vec<TextOrSpToken<'a>>),
-    EmptyLine,
+    Emptyline,
 }
 
 impl From<&SpecialMDChar> for &str {
@@ -65,6 +67,7 @@ impl From<&SpecialMDChar> for &str {
             SpecialMDChar::MinusSign => "-",
             SpecialMDChar::Dot => ".",
             SpecialMDChar::ExclamationMark => "!",
+            SpecialMDChar::BeginningTab => "\t",
         }
     }
 }
@@ -77,7 +80,7 @@ impl<'a> From<&'a str> for InputToken<'a> {
 
 fn find_special_md_chars_in_txt<'a>(text_line: &'a str) -> InputToken<'a> {
     if text_line.is_empty() {
-        return InputToken::EmptyLine;
+        return InputToken::Emptyline;
     }
     let mut input_token = InputToken::Textline(text_line);
     let mut text_start_ind: Option<usize> = None;
@@ -98,15 +101,25 @@ fn find_special_md_chars_in_txt<'a>(text_line: &'a str) -> InputToken<'a> {
             '-' => Some(SpecialMDChar::MinusSign),
             '.' => Some(SpecialMDChar::Dot),
             '!' => Some(SpecialMDChar::ExclamationMark),
+            '\t' => Some(SpecialMDChar::BeginningTab),
             _ => None,
         };
 
         match token {
+            Some(SpecialMDChar::BeginningTab) if i == 0 => {
+                if text_line.len() > 1 {
+                    input_token = InputToken::Codeline(&text_line[1..]);
+                } else {
+                    input_token = InputToken::Codeline("");
+                }
+                break;
+            }
             Some(special_char) => match input_token {
                 InputToken::Textline(_t) => {
                     let mut tokens = Vec::new();
                     if let Some(start_ind) = text_start_ind {
                         tokens.push(TextOrSpToken::Text(&text_line[start_ind..i]));
+                        text_start_ind = None;
                     }
                     tokens.push(TextOrSpToken::Token(special_char));
                     input_token = InputToken::EscapedTextline(tokens);
@@ -114,13 +127,23 @@ fn find_special_md_chars_in_txt<'a>(text_line: &'a str) -> InputToken<'a> {
                 InputToken::EscapedTextline(ref mut tokens) => {
                     if let Some(start_ind) = text_start_ind {
                         tokens.push(TextOrSpToken::Text(&text_line[start_ind..i]));
+                        text_start_ind = None;
                     }
                     tokens.push(TextOrSpToken::Token(special_char));
                 }
                 _ => {}
             },
-            None => text_start_ind = Some(i),
+            None => {
+                if let None = text_start_ind {
+                    text_start_ind = Some(i);
+                }
+            }
         }
+    }
+    if let (InputToken::EscapedTextline(ref mut escaped_tokens), Some(start_ind)) =
+        (&mut input_token, text_start_ind)
+    {
+        escaped_tokens.push(TextOrSpToken::Text(&text_line[start_ind..]));
     }
     input_token
 }
@@ -184,7 +207,7 @@ pub fn convert_txt_to_md(input_file_path: &Path, output_file_path: &Path) -> io:
     let (low_bound, up_bound) = lines.size_hint();
     let cap = up_bound.unwrap_or(low_bound);
     let mut input_tokens: Vec<InputToken> = Vec::with_capacity(cap);
-    let mut output_tokens: Vec<OutputToken> = Vec::with_capacity(cap);
+    let mut output_tokens: Vec<Vec<OutputToken>> = Vec::with_capacity(cap);
 
     parse_in_txt(&txt_file, &mut input_tokens);
     parse_out_md(&input_tokens, &mut output_tokens);
@@ -238,7 +261,7 @@ where
 
 fn parse_out_md<'a, 'b, 'c>(
     input_tokens: &'b Vec<InputToken<'a>>,
-    output_tokens: &'c mut Vec<OutputToken<'a>>,
+    output_tokens: &'c mut Vec<Vec<OutputToken<'a>>>,
 ) where
     'a: 'b,
     'a: 'c,
@@ -251,44 +274,65 @@ fn parse_out_md<'a, 'b, 'c>(
     while i < input_tokens.len() {
         let inp_tkn = &input_tokens[i];
         match inp_tkn {
-            InputToken::Textline(line_str) => {
-                output_tokens.push(OutputToken::Text(line_str));
-                handle_text_line(
-                    output_tokens,
+            InputToken::Codeline(code_line_str) => {
+                let mut token_line = Vec::new();
+                token_line.push(OutputToken::SpecialChar(SpecialMDChar::BeginningTab));
+                token_line.push(OutputToken::Text(code_line_str));
+                 handle_text_line(
+                    &mut token_line,
+                    output_tokens.len(),
                     &mut text_line_for_hl,
                     &mut empty_line_before,
                     &mut empty_line_after,
                 );
+                output_tokens.push(token_line);
+            }
+            InputToken::Textline(line_str) => {
+                let mut token_line = Vec::new();
+                token_line.push(OutputToken::Text(line_str));
+                handle_text_line(
+                    &mut token_line,
+                    output_tokens.len(),
+                    &mut text_line_for_hl,
+                    &mut empty_line_before,
+                    &mut empty_line_after,
+                );
+                output_tokens.push(token_line);
             }
             InputToken::EscapedTextline(escaped_tokens) => {
+                let mut token_line = Vec::new();
                 for t in escaped_tokens.iter() {
                     match t {
                         TextOrSpToken::Token(spc) => {
-                            output_tokens.push(OutputToken::Escape);
-                            output_tokens.push(OutputToken::SpecialChar(*spc));
+                            token_line.push(OutputToken::Escape);
+                            token_line.push(OutputToken::SpecialChar(*spc));
                         }
                         TextOrSpToken::Text(text) => {
-                            output_tokens.push(OutputToken::Text(text));
+                            token_line.push(OutputToken::Text(text));
                         }
                     }
                 }
 
                 handle_text_line(
-                    output_tokens,
+                    &mut token_line,
+                    output_tokens.len(),
                     &mut text_line_for_hl,
                     &mut empty_line_before,
                     &mut empty_line_after,
                 );
+                output_tokens.push(token_line);
             }
-            InputToken::EmptyLine => {
+            InputToken::Emptyline => {
+                let mut token_line = Vec::new();
                 match text_line_for_hl {
                     Some(id) if empty_line_before >= 1 
                         //TODO: check this: && empty_line_after >= 0 
                     => {
-                        output_tokens.insert(id, OutputToken::Space);
-                        output_tokens.insert(id, OutputToken::SpecialChar(SpecialMDChar::HashSign));
-                        output_tokens.insert(id, OutputToken::SpecialChar(SpecialMDChar::HashSign));
-                        output_tokens.insert(id, OutputToken::SpecialChar(SpecialMDChar::HashSign));
+                        let hl_token_line = &mut output_tokens[id];
+                        hl_token_line.insert(0, OutputToken::Space);
+                        hl_token_line.insert(0, OutputToken::SpecialChar(SpecialMDChar::HashSign));
+                        hl_token_line.insert(0, OutputToken::SpecialChar(SpecialMDChar::HashSign));
+                        hl_token_line.insert(0, OutputToken::SpecialChar(SpecialMDChar::HashSign));
                         text_line_for_hl.take();
                         empty_line_before = empty_line_after;
                         empty_line_after = 0;
@@ -301,9 +345,10 @@ fn parse_out_md<'a, 'b, 'c>(
                     }
                 }
 
-                output_tokens.push(OutputToken::EmptyLine);
-                output_tokens.push(OutputToken::LineBreak);
-                output_tokens.push(OutputToken::LineBreak);
+                token_line.push(OutputToken::EmptyLine);
+                token_line.push(OutputToken::LineBreak);
+                token_line.push(OutputToken::LineBreak);
+                output_tokens.push(token_line);
             }
         }
         i += 1;
@@ -311,7 +356,8 @@ fn parse_out_md<'a, 'b, 'c>(
 }
 
 fn handle_text_line<'a, 'b, 'c>(
-    output_tokens: &'b mut Vec<OutputToken<'a>>,
+    output_line_tokens: &'b mut Vec<OutputToken<'a>>,
+    output_tokens_len: usize,
     text_line_for_hl: &'c mut Option<usize>,
     empty_line_before: &'c mut usize,
     empty_line_after: &'c mut usize,
@@ -321,22 +367,24 @@ fn handle_text_line<'a, 'b, 'c>(
         *empty_line_after = 0;
     }
     if *empty_line_before >= 2 {
-        *text_line_for_hl = Some(output_tokens.len());
+        *text_line_for_hl = Some(output_tokens_len);
     }
-    output_tokens.push(OutputToken::LineBreak);
-    output_tokens.push(OutputToken::LineBreak);
+    output_line_tokens.push(OutputToken::LineBreak);
+    output_line_tokens.push(OutputToken::LineBreak);
 }
 
 fn create_new_md_file<'a, 'b>(
     output_file_path: &Path,
-    output_tokens: &'b Vec<OutputToken<'a>>,
+    output_tokens: &'b Vec<Vec<OutputToken<'a>>>,
 ) -> io::Result<()>
 where
     'a: 'b,
 {
     let mut md_file = String::new();
-    for tk in output_tokens.iter() {
-        md_file.push_str(tk.into());
+    for token_line in output_tokens.iter() {
+        for token in token_line.iter() {
+            md_file.push_str(token.into());
+        }
     }
     std::fs::write(output_file_path, &md_file)?;
     Ok(())

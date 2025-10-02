@@ -94,7 +94,7 @@ fn check_dir_for_conv_pdf(dir_path: &Path, file: &Path) -> io::Result<bool> {
         while let Some(file) = dirs.next() {
             let file = file?;
 
-            if file.file_type()?.is_dir() && file.path().file_stem().unwrap() == file_stem {
+            if file.file_type()?.is_dir() && file.path().file_name().unwrap() == file_stem {
                 fs::read_dir(file.path())?.find(|de| {
                     if let Ok(de) = de {
                         let de_path = de.path();
